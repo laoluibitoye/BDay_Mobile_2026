@@ -580,15 +580,15 @@ function ArticleReaderView({
                     },
                   } as const;
                   const resolved = effectiveStage === 'register_prompt' ? fallback.register_prompt : (copy ?? fallback[effectiveStage]);
-                  // paid_lock on both platforms now routes through the Paywall screen, which is
-                  // sign-in-only (see PaywallScreen.tsx's comment — Google Play's consumption-only
-                  // rule turned out to be at least as strict as Apple's 3.1.1 here, confirmed live
-                  // when this exact lock's old Android path — straight to openWebSubscribe() — got
-                  // the app pulled to India/Russia-only distribution).
+                  // paid_lock can be reached signed-out too (the local fallback stage computation
+                  // above this block doesn't check authUser, and the server's own entitlement
+                  // logic doesn't guarantee register_prompt always comes first) — sign in first,
+                  // then the real plan cards, never the old direct-to-website checkout link.
                   const onPress = () => {
                     if (effectiveStage === 'register_prompt') navigation.navigate('Auth', { mode: 'login' });
                     else if (effectiveStage === 'profile_prompt') navigation.navigate('Profile');
-                    else navigation.navigate('Paywall');
+                    else if (!authUser) navigation.navigate('Auth', { mode: 'login' });
+                    else navigation.navigate('SubscriptionPlans');
                   };
                   return (
                     <>

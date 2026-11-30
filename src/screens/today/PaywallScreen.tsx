@@ -10,14 +10,13 @@ import { fontFamily, radius, space, type, useTheme } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Paywall'>;
 
-// Both platforms are Reader-app/consumption-only now, not just iOS: Apple rejected 2.0.0 under
-// Guideline 3.1.1 for a plan/price card with a "Subscribe" button that opened the website — a
-// Reader app (3.1.3(a)) may let someone sign in to content they already subscribe to, but may not
-// present anything that looks like a storefront, even one that links out. Google Play's own
-// Payments policy turned out to be at least as strict: "consumption-only" means no purchase can be
-// initiated from the app at all, not even via an outbound link (confirmed live — the Android build
-// was pulled to India/Russia-only distribution over this exact Subscribe button). No platform
-// split needed here anymore — everyone gets the sign-in-only treatment.
+// Purchasing is back via each store's own billing (RevenueCat) — see SubscriptionPlansScreen.tsx
+// — but only through that screen's real plan cards, never a plan/price card here: Apple rejected
+// 2.0.0 under Guideline 3.1.1 for exactly that shape, and Google Play pulled the Android build to
+// India/Russia-only over the same pattern. Every known caller now sends an authed-but-unsubscribed
+// reader straight to SubscriptionPlans instead of here (SiaPanel, ArticleReaderScreen,
+// SettingsScreen), so in practice this screen only ever renders for a signed-out reader — the
+// authed branch below is a harmless fallback, not an expected path.
 const FALLBACK_COPY = {
   headline: 'This story is for subscribers',
   body: 'Already subscribe? Sign in to keep reading.',
@@ -49,9 +48,12 @@ export function PaywallScreen({ navigation }: Props) {
 
         <View style={{ marginTop: space.xl, gap: space.md }}>
           {authUser ? (
-            <Text style={[type.bodyUI, { color: theme.inkMuted, textAlign: 'center' }]}>
-              Not seeing your subscription? Make sure you're signed in with the same account you subscribed with.
-            </Text>
+            <>
+              <Button label="See plans" onPress={() => navigation.navigate('SubscriptionPlans')} fullWidth />
+              <Text style={[type.bodyUI, { color: theme.inkMuted, textAlign: 'center' }]}>
+                Not seeing your subscription? Make sure you're signed in with the same account you subscribed with.
+              </Text>
+            </>
           ) : (
             <Button label="Sign in" onPress={() => navigation.navigate('Auth', { mode: 'login' })} fullWidth />
           )}

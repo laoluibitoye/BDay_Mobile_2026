@@ -113,7 +113,7 @@ export function SettingsScreen() {
             ) : (
               !isSubscribed && (
                 <Pressable
-                  onPress={() => navigation.navigate('Paywall')}
+                  onPress={() => navigation.navigate('SubscriptionPlans')}
                   hitSlop={(layout.touchTarget - 20) / 2}
                   accessibilityRole="button"
                   accessibilityLabel="Upgrade to Premium"

@@ -97,16 +97,13 @@ function SiaPanelInner({ articleId, articleHeadline, articleUrl }: Props) {
   }, []);
 
   const onSubscribe = useCallback(() => {
-    // Sign in, never register, and never a direct checkout link — Apple's Reader-app exception
-    // and Google Play's consumption-only rule (see PaywallScreen.tsx's comment) both rule out an
-    // in-app purchase path entirely; this used to call openWebSubscribe() unconditionally here
-    // (not even platform-gated), making it a live Android violation same as the article lock's
-    // old path. Both guest and signed-in-but-unsubscribed readers land on the same sign-in-only
-    // Paywall screen now.
+    // Sign in, never register — a guest goes to Auth first. `lock` (this callback's only caller)
+    // is only truthy when not already subscribed, so a signed-in reader here is always an
+    // authed-but-unsubscribed one, safe to send straight to the real plan cards.
     if (!authUser) {
       closeThen(() => navigation.navigate('Auth', { mode: 'login' }));
     } else {
-      closeThen(() => navigation.navigate('Paywall'));
+      closeThen(() => navigation.navigate('SubscriptionPlans'));
     }
   }, [authUser, closeThen, navigation]);
 
