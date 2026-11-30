@@ -122,9 +122,18 @@ export type Plan = {
   introDurationDays: number | null;
   seatTiers: SeatTier[];
   createdAt: string;
+  // Native in-app purchase (RevenueCat) store product mapping — null until the admin console sets
+  // it, once the matching product exists in App Store Connect / Play Console.
+  appleProductId: string | null;
+  googleProductId: string | null;
+  googleBasePlanId: string | null;
+  // Growth lever: purchasable only via this app's native IAP — GET /api/v1/plans already excludes
+  // these from a non-mobile caller, so every plan this app sees satisfies this by construction,
+  // but the field is still real on the type since getPlans() returns the raw server shape.
+  appOnly: boolean;
 };
 
-export type Gateway = 'stripe' | 'paypal' | 'paystack' | 'flutterwave';
+export type Gateway = 'stripe' | 'paypal' | 'paystack' | 'flutterwave' | 'apple' | 'google';
 
 // GET /api/v1/me/subscriptions — a reader's full subscription+payment history, most recent
 // first. `amount` here is already a real number (UsersService.getSubscriptionHistory maps

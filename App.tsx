@@ -12,6 +12,7 @@ import { usePushNotifications } from './src/hooks/usePushNotifications';
 import { useDeepLinking } from './src/hooks/useDeepLinking';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { installCrashReporting } from './src/lib/crashReporting';
+import { configureRevenueCat } from './src/lib/revenueCat';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installCrashReporting();
@@ -20,6 +21,11 @@ export default function App() {
   const [fontsLoaded, fontError] = useAppFonts();
   usePushNotifications();
   useDeepLinking();
+  // Plain call, not a hook — runs during this component's first render, which is always before
+  // AppStateProvider's own mount-time effect (refreshSession(), which can call loginRevenueCat())
+  // gets a chance to fire. Idempotent (configureRevenueCat() no-ops once already configured), so
+  // re-running it on every render costs nothing.
+  configureRevenueCat();
 
   const onLayoutRootView = useCallback(async () => {
     if (fontsLoaded || fontError) {

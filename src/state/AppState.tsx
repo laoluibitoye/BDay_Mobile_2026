@@ -3,6 +3,7 @@ import { AppState as RNAppState } from 'react-native';
 import { LanguageCode } from '../data/languages';
 import { ApiError, clearTokens, getAccessToken } from '../lib/api/client';
 import { unregisterPushNotifications } from '../hooks/usePushNotifications';
+import { loginRevenueCat, logoutRevenueCat } from '../lib/revenueCat';
 import { getMe } from '../lib/api/auth';
 import type { MeResponse } from '../lib/api/types';
 import { addBookmark, getBookmarks, removeBookmark } from '../lib/api/bookmarks';
@@ -134,8 +135,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      setAuthUser(await getMe());
+      const user = await getMe();
+      setAuthUser(user);
       void syncServerBackedLists();
+      // Ties RevenueCat's own identity to this user so a later native purchase's webhook can match
+      // back to them (see revenueCat.ts) — safe to call on every refresh, not just a fresh login.
+      void loginRevenueCat(user.id);
     } catch (err) {
       // Bug found live: this used to swallow every failure identically, so a genuinely revoked
       // session (password changed elsewhere, staff deactivation) looked exactly like a transient
@@ -199,6 +204,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setAuthUser(null);
         setProfile(DEFAULT_PROFILE);
         void unregisterPushNotifications();
+        void logoutRevenueCat();
         void clearTokens();
         // Sia conversations are private to the reader — don't leave them on a phone that may change hands.
         void conversationStore.clearAll();
