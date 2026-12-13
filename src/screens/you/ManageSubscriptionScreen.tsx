@@ -9,20 +9,30 @@ import { Button } from '../../components/Button';
 import { useAppState } from '../../state/AppState';
 import { confirmCancelSubscription } from '../../lib/confirmCancelSubscription';
 import { cancelSubscription } from '../../lib/api/auth';
-import { restorePurchases } from '../../lib/revenueCat';
+import { restorePurchases, showManageSubscriptions } from '../../lib/revenueCat';
+import { waitForActiveSubscription } from '../../lib/waitForSubscriptionSync';
 import { radius, space, type, useTheme } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageSubscription'>;
 
 export function ManageSubscriptionScreen({ navigation }: Props) {
   const { theme } = useTheme();
-  const { authUser, isSubscribed, refreshSession } = useAppState();
+  const { authUser, isSubscribed, refreshSession, setAuthUser } = useAppState();
   // isSubscribed is derived from authUser.subscription?.status === 'active', so
   // authUser.subscription is guaranteed non-null whenever this branch renders below.
   const subscription = authUser?.subscription ?? null;
+  const storeGateway = subscription?.gateway === 'apple' || subscription?.gateway === 'google';
   const [restoring, setRestoring] = useState(false);
 
-  const cancel = () => {
+  // Neither store lets our backend cancel an Apple/Google subscription on the reader's behalf —
+  // for those two gateways this hands off to the store's own management sheet instead of calling
+  // the cancel endpoint, which would otherwise just flip a local DB flag while the store keeps
+  // billing the reader. See revenueCat.ts's showManageSubscriptions().
+  const manageOrCancel = () => {
+    if (storeGateway) {
+      void showManageSubscriptions();
+      return;
+    }
     confirmCancelSubscription(async () => {
       const subscriptionId = authUser?.subscription?.id;
       if (!subscriptionId) return;
@@ -38,9 +48,14 @@ export function ManageSubscriptionScreen({ navigation }: Props) {
     setRestoring(true);
     try {
       const ok = await restorePurchases();
-      await refreshSession();
       if (!ok) {
         Alert.alert("Couldn't restore purchases", 'Please try again, or contact support if this keeps happening.');
+        return;
+      }
+      const activated = await waitForActiveSubscription(setAuthUser);
+      if (!activated) {
+        Alert.alert('No active subscription found', "We didn't find a purchase to restore for this account.");
+        await refreshSession();
       }
     } finally {
       setRestoring(false);
@@ -90,7 +105,12 @@ export function ManageSubscriptionScreen({ navigation }: Props) {
             </View>
 
             <View style={{ marginTop: space.xl }}>
-              <Button label="Cancel subscription" variant="secondary" onPress={cancel} fullWidth />
+              <Button
+                label={storeGateway ? 'Manage subscription' : 'Cancel subscription'}
+                variant="secondary"
+                onPress={manageOrCancel}
+                fullWidth
+              />
               <Text style={[type.caption, { color: theme.inkMuted, marginTop: space.sm, textAlign: 'center' }]}>
                 You'll keep Premium access until the end of the current billing period.
               </Text>

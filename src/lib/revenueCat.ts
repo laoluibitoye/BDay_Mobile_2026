@@ -117,3 +117,20 @@ export async function restorePurchases(): Promise<boolean> {
     return false;
   }
 }
+
+// Neither store lets a third party (our backend included) cancel an Apple/Google subscription on
+// a reader's behalf — this is the only real "cancel" path for one, and both stores' review
+// guidelines require it be reachable from the app. Opens the native management sheet (App Store
+// subscription settings on iOS 15+, the Play Store subscription page on Android); never call
+// subscriptions.service's cancel endpoint for a gateway: 'apple'|'google' row (see
+// ManageSubscriptionScreen.tsx / SubscriptionPlansScreen.tsx).
+export async function showManageSubscriptions(): Promise<boolean> {
+  const Purchases = loadPurchases();
+  if (!Purchases) return false;
+  try {
+    await Purchases.showManageSubscriptions();
+    return true;
+  } catch {
+    return false;
+  }
+}

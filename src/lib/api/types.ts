@@ -38,6 +38,10 @@ export type MeSubscription = {
   startsAt?: string;
   expiresAt: string;
   autoRenew: boolean;
+  // Apple/Google never let a third party cancel a store subscription — the app uses this to
+  // route "cancel" to the store's own management UI for those two gateways, and to our own
+  // cancel endpoint for every other (web) gateway. See Gateway below.
+  gateway: Gateway;
 };
 
 export type MeResponse = {
@@ -115,7 +119,9 @@ export type Plan = {
   isB2b: boolean;
   seatMin: number | null;
   active: boolean;
-  featureBullets: string[];
+  // Nullable Json column server-side (plans.service.ts's listActive() returns the raw Prisma row,
+  // no default-to-[] serialization) — a plan with no bullets set comes back null, not [].
+  featureBullets: string[] | null;
   trialDays: number | null;
   introPriceNgn: string | null;
   introPriceUsd: string | null;

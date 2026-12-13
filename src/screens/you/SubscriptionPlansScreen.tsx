@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
@@ -12,7 +12,8 @@ import { confirmCancelSubscription } from '../../lib/confirmCancelSubscription';
 import { cancelSubscription } from '../../lib/api/auth';
 import { getPlans } from '../../lib/api/checkout';
 import type { Plan } from '../../lib/api/types';
-import { getOfferings, purchasePackage, restorePurchases } from '../../lib/revenueCat';
+import { getOfferings, purchasePackage, restorePurchases, showManageSubscriptions } from '../../lib/revenueCat';
+import { waitForActiveSubscription } from '../../lib/waitForSubscriptionSync';
 import { radius, space, type, useTheme } from '../../theme';
 
 // B2B plans are never sold via RevenueCat (no clean mapping to a single store subscription
@@ -54,7 +55,8 @@ function introOfferLabel(pkg: PurchasesPackage): string | null {
 export function SubscriptionPlansScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { authUser, isSubscribed, refreshSession } = useAppState();
+  const { authUser, isSubscribed, refreshSession, setAuthUser } = useAppState();
+  const storeGateway = authUser?.subscription?.gateway === 'apple' || authUser?.subscription?.gateway === 'google';
 
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
@@ -78,7 +80,15 @@ export function SubscriptionPlansScreen() {
     // any field on the session object changes (e.g. a background refreshSession() tick).
   }, [authUser?.id, isSubscribed]);
 
-  const cancel = () => {
+  // Neither store lets our backend cancel an Apple/Google subscription on the reader's behalf —
+  // for those two gateways this hands off to the store's own management sheet instead of calling
+  // the cancel endpoint, which would otherwise just flip a local DB flag while the store keeps
+  // billing the reader. See revenueCat.ts's showManageSubscriptions().
+  const manageOrCancel = () => {
+    if (storeGateway) {
+      void showManageSubscriptions();
+      return;
+    }
     confirmCancelSubscription(async () => {
       const subscriptionId = authUser?.subscription?.id;
       if (!subscriptionId) return;
@@ -95,7 +105,14 @@ export function SubscriptionPlansScreen() {
     try {
       const result = await purchasePackage(pkg);
       if (result.activated) {
-        await refreshSession();
+        const activated = await waitForActiveSubscription(setAuthUser);
+        if (!activated) {
+          Alert.alert(
+            'Purchase successful',
+            "Your payment went through — it can take a minute to show up here. If it still hasn't after a few minutes, try Restore purchases.",
+          );
+          await refreshSession();
+        }
       } else if (!result.userCancelled) {
         Alert.alert("Couldn't complete purchase", 'Please try again, or contact support if this keeps happening.');
       }
@@ -108,9 +125,14 @@ export function SubscriptionPlansScreen() {
     setRestoring(true);
     try {
       const ok = await restorePurchases();
-      await refreshSession();
       if (!ok) {
         Alert.alert("Couldn't restore purchases", 'Please try again, or contact support if this keeps happening.');
+        return;
+      }
+      const activated = await waitForActiveSubscription(setAuthUser);
+      if (!activated) {
+        Alert.alert('No active subscription found', "We didn't find a purchase to restore for this account.");
+        await refreshSession();
       }
     } finally {
       setRestoring(false);
@@ -132,7 +154,7 @@ export function SubscriptionPlansScreen() {
               <Button label="Sign in" onPress={() => navigation.navigate('Auth', { mode: 'login' })} fullWidth />
             </View>
             <Text style={[type.caption, { color: theme.inkFaint, marginTop: space.lg, textAlign: 'center' }]}>
-              Subscriptions are managed on businessday.ng. Already subscribed? Sign in with the same account.
+              Already subscribed? Sign in with the same account to see your plan.
             </Text>
             <Text style={[type.caption, { color: theme.inkFaint, marginTop: space.xs, textAlign: 'center' }]}>
               Don't have an account? Create one at businessday.ng
@@ -156,7 +178,7 @@ export function SubscriptionPlansScreen() {
                       <Text style={[type.caption, { color: theme.inkMuted }]}> / {plan.durationDays} days</Text>
                     </Text>
                     {intro && <Text style={[type.caption, { color: theme.accentDeep, marginTop: 4 }]}>{intro}</Text>}
-                    {plan.featureBullets.length > 0 && (
+                    {plan.featureBullets && plan.featureBullets.length > 0 && (
                       <View style={{ marginTop: space.sm, gap: 2 }}>
                         {plan.featureBullets.map((b, i) => (
                           <Text key={i} style={[type.caption, { color: theme.inkMuted }]}>
@@ -182,7 +204,25 @@ export function SubscriptionPlansScreen() {
                 No plans available right now — check back shortly.
               </Text>
             )}
+            {plans && plans.length > 0 && (
+              <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center' }]}>
+                Payment is charged to your {Platform.OS === 'ios' ? 'Apple ID' : 'Google Play'} account.
+                Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period.
+              </Text>
+            )}
           </View>
+        )}
+
+        {authUser && !isSubscribed && (
+          <Pressable
+            onPress={() => navigation.navigate('PrivacyTerms')}
+            style={{ marginTop: space.md }}
+            accessibilityRole="button"
+          >
+            <Text style={[type.caption, { color: theme.inkMuted, textAlign: 'center', textDecorationLine: 'underline' }]}>
+              Terms of Use & Privacy Policy
+            </Text>
+          </Pressable>
         )}
 
         {authUser && (
@@ -200,7 +240,12 @@ export function SubscriptionPlansScreen() {
 
         {isSubscribed && (
           <View style={{ marginTop: space.md }}>
-            <Button label="Cancel subscription" variant="secondary" onPress={cancel} fullWidth />
+            <Button
+              label={storeGateway ? 'Manage subscription' : 'Cancel subscription'}
+              variant="secondary"
+              onPress={manageOrCancel}
+              fullWidth
+            />
           </View>
         )}
       </View>

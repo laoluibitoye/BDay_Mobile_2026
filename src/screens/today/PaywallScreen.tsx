@@ -66,9 +66,6 @@ export function PaywallScreen({ navigation }: Props) {
             <Text style={[type.bodyUI, { color: theme.inkMuted, textAlign: 'center' }]}>Maybe later</Text>
           </Pressable>
         </View>
-        <Text style={[type.mono, { color: theme.inkFaint, textAlign: 'center', marginTop: space.lg }]}>
-          SUBSCRIPTIONS ARE MANAGED ON BUSINESSDAY.NG
-        </Text>
       </GlassSheet>
     </View>
   );
