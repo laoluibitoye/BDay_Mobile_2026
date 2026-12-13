@@ -565,12 +565,7 @@ function ArticleReaderView({
                   const effectiveStage = stage === 'profile_prompt' && !authUser ? 'register_prompt' : stage;
                   const copy = appConfig?.paywallCopy[effectiveStage];
                   const fallback = {
-                    // Sign in, never register — Apple and Google Play both flagged in-app
-                    // account registration for accounts that can access paid content. This
-                    // ignores wp-admin's paywallCopy.register_prompt entirely (still "Sign up
-                    // free" there as of this writing) rather than depend on a separate content
-                    // fix — see the identical reasoning on AuthScreen.
-                    register_prompt: { headline: 'Login to keep reading', body: 'Sign in to continue reading.', buttonLabel: 'Sign in', offerBadge: '' },
+                    register_prompt: { headline: 'Create a free account to keep reading', body: 'Sign up to continue.', buttonLabel: 'Sign up free', offerBadge: '' },
                     profile_prompt: { headline: 'Complete your profile', body: 'Tell us a bit more about you to keep reading free articles.', buttonLabel: 'Complete profile', offerBadge: '' },
                     paid_lock: {
                       headline: 'Subscribe to keep reading',
@@ -579,13 +574,13 @@ function ArticleReaderView({
                       offerBadge: '',
                     },
                   } as const;
-                  const resolved = effectiveStage === 'register_prompt' ? fallback.register_prompt : (copy ?? fallback[effectiveStage]);
+                  const resolved = copy ?? fallback[effectiveStage];
                   // paid_lock can be reached signed-out too (the local fallback stage computation
                   // above this block doesn't check authUser, and the server's own entitlement
                   // logic doesn't guarantee register_prompt always comes first) — sign in first,
                   // then the real plan cards, never the old direct-to-website checkout link.
                   const onPress = () => {
-                    if (effectiveStage === 'register_prompt') navigation.navigate('Auth', { mode: 'login' });
+                    if (effectiveStage === 'register_prompt') navigation.navigate('Auth', { mode: 'signup' });
                     else if (effectiveStage === 'profile_prompt') navigation.navigate('Profile');
                     else if (!authUser) navigation.navigate('Auth', { mode: 'login' });
                     else navigation.navigate('SubscriptionPlans');
@@ -611,10 +606,12 @@ function ArticleReaderView({
                       <View style={{ marginTop: space.lg, alignSelf: 'stretch' }}>
                         <Button label={resolved.buttonLabel} onPress={onPress} fullWidth />
                       </View>
-                      {!authUser && (
-                        <Text style={[type.caption, { color: theme.inkFaint, marginTop: space.sm, textAlign: 'center' }]}>
-                          Don't have an account? Create one at businessday.ng
-                        </Text>
+                      {!authUser && effectiveStage !== 'register_prompt' && (
+                        <Pressable onPress={() => navigation.navigate('Auth', { mode: 'signup' })} style={{ marginTop: space.sm }} accessibilityRole="button">
+                          <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                            Don't have an account? Create one
+                          </Text>
+                        </Pressable>
                       )}
                     </>
                   );

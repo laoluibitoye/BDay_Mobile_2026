@@ -156,9 +156,11 @@ export function SubscriptionPlansScreen() {
             <Text style={[type.caption, { color: theme.inkFaint, marginTop: space.lg, textAlign: 'center' }]}>
               Already subscribed? Sign in with the same account to see your plan.
             </Text>
-            <Text style={[type.caption, { color: theme.inkFaint, marginTop: space.xs, textAlign: 'center' }]}>
-              Don't have an account? Create one at businessday.ng
-            </Text>
+            <Pressable onPress={() => navigation.navigate('Auth', { mode: 'signup' })} style={{ marginTop: space.xs }} accessibilityRole="button">
+              <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                Don't have an account? Create one
+              </Text>
+            </Pressable>
           </>
         )}
 

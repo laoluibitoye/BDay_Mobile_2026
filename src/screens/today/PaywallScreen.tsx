@@ -58,9 +58,11 @@ export function PaywallScreen({ navigation }: Props) {
             <Button label="Sign in" onPress={() => navigation.navigate('Auth', { mode: 'login' })} fullWidth />
           )}
           {!authUser && (
-            <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center' }]}>
-              Don't have an account? Create one at businessday.ng
-            </Text>
+            <Pressable onPress={() => navigation.navigate('Auth', { mode: 'signup' })} accessibilityRole="button">
+              <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                Don't have an account? Create one
+              </Text>
+            </Pressable>
           )}
           <Pressable onPress={() => navigation.goBack()}>
             <Text style={[type.bodyUI, { color: theme.inkMuted, textAlign: 'center' }]}>Maybe later</Text>

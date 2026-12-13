@@ -97,11 +97,12 @@ function SiaPanelInner({ articleId, articleHeadline, articleUrl }: Props) {
   }, []);
 
   const onSubscribe = useCallback(() => {
-    // Sign in, never register — a guest goes to Auth first. `lock` (this callback's only caller)
-    // is only truthy when not already subscribed, so a signed-in reader here is always an
-    // authed-but-unsubscribed one, safe to send straight to the real plan cards.
+    // A guest tapping "Subscribe" doesn't have an account yet — send them to create one first.
+    // `lock` (this callback's only caller) is only truthy when not already subscribed, so a
+    // signed-in reader here is always an authed-but-unsubscribed one, safe to send straight to
+    // the real plan cards.
     if (!authUser) {
-      closeThen(() => navigation.navigate('Auth', { mode: 'login' }));
+      closeThen(() => navigation.navigate('Auth', { mode: 'signup' }));
     } else {
       closeThen(() => navigation.navigate('SubscriptionPlans'));
     }

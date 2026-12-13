@@ -1,5 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { Button } from '../Button';
 import { radius, space, type, useTheme } from '../../theme';
 import { SIA_DISCLAIMER } from './SiaChat';
@@ -42,6 +45,7 @@ const COPY = {
 
 export function SiaLocked({ reason, checking, hint, onSubscribe, onLogin, onRecheck, bottomInset }: Props) {
   const { theme } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const copy = COPY[reason];
   const run = (action: 'subscribe' | 'login' | 'recheck') => (action === 'subscribe' ? onSubscribe() : action === 'login' ? onLogin() : onRecheck());
 
@@ -75,9 +79,11 @@ export function SiaLocked({ reason, checking, hint, onSubscribe, onLogin, onRech
             </Text>
           )}
           {reason === 'guest' && (
-            <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center' }]}>
-              Don't have an account? Create one at businessday.ng
-            </Text>
+            <Pressable onPress={() => navigation.navigate('Auth', { mode: 'signup' })} accessibilityRole="button">
+              <Text style={[type.caption, { color: theme.inkFaint, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                Don't have an account? Create one
+              </Text>
+            </Pressable>
           )}
         </View>
       </View>
