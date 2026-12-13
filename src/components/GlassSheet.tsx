@@ -10,11 +10,11 @@ type Props = {
   style?: ViewStyle;
 };
 
-// Glass surface reused for bottom-sheet modals (Paywall, Gift-article) and prominent inline CTA
-// cards (the article reader's paywall teaser) — matches the floating tab bar's blur treatment
-// instead of a flat warm `bgPaper` fill, so "this is a different kind of surface" reads as
-// glass/chrome, not sepia-tinted paper. `sheet` rounds only the top corners (bottom-anchored
-// modal); `card` rounds all four (inline card sitting in a scroll view).
+// Glass surface for bottom-sheet modals and prominent inline CTA cards (e.g. the article reader's
+// paywall teaser) — matches the floating tab bar's blur treatment instead of a flat warm
+// `bgPaper` fill, so "this is a different kind of surface" reads as glass/chrome, not
+// sepia-tinted paper. `sheet` rounds only the top corners (bottom-anchored modal); `card` rounds
+// all four (inline card sitting in a scroll view).
 export function GlassSheet({ children, variant = 'sheet', style }: Props) {
   const { theme, mode } = useTheme();
   const blurTarget = useBlurTarget();
@@ -27,7 +27,7 @@ export function GlassSheet({ children, variant = 'sheet', style }: Props) {
   // See `GlobalTabBar` for why Android needs `blurMethod` + `blurTarget` for a real blur instead
   // of the flat-tint fallback `BlurView` otherwise renders there. That real-time sampling reads a
   // live snapshot of the whole app root behind it every frame — fine for a fixed overlay (`sheet`:
-  // Paywall/Gift-article bottom sheets, the tab bar) that sits outside any scrolling content, but
+  // a bottom-sheet modal, the tab bar) that sits outside any scrolling content, but
   // a genuine native-crash trigger (SIGSEGV stack overflow deep in libhwui — confirmed via
   // Crashlytics from a field tester's device) for `card`, which per this component's own
   // original doc comment is "an inline card sitting in a scroll view": the live sampler and the

@@ -65,7 +65,7 @@ export function SubscriptionPlansScreen() {
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    if (!authUser || isSubscribed) return;
+    if (!authUser) return;
     let cancelled = false;
     Promise.all([getPlans().catch(() => []), getOfferings()]).then(([p, o]) => {
       if (cancelled) return;
@@ -77,8 +77,10 @@ export function SubscriptionPlansScreen() {
       cancelled = true;
     };
     // authUser.id, not authUser itself — this only needs to run once per sign-in, not every time
-    // any field on the session object changes (e.g. a background refreshSession() tick).
-  }, [authUser?.id, isSubscribed]);
+    // any field on the session object changes (e.g. a background refreshSession() tick). Loaded
+    // for a subscriber too now, not just a free reader — "Change plan" (ManageSubscriptionScreen)
+    // lands here and needs the same plan/offerings list to let them switch.
+  }, [authUser?.id]);
 
   // Neither store lets our backend cancel an Apple/Google subscription on the reader's behalf —
   // for those two gateways this hands off to the store's own management sheet instead of calling
@@ -144,7 +146,7 @@ export function SubscriptionPlansScreen() {
       <View style={{ padding: space.lg }}>
         <Text style={[type.bodyUI, { color: theme.inkMuted }]}>
           {isSubscribed
-            ? `You're on ${authUser?.subscription?.planName}. Manage or cancel below.`
+            ? `You're on ${authUser?.subscription?.planName}. Pick a different plan below, or manage/cancel at the bottom.`
             : "You're on the free plan."}
         </Text>
 
@@ -164,7 +166,7 @@ export function SubscriptionPlansScreen() {
           </>
         )}
 
-        {authUser && !isSubscribed && (
+        {authUser && (
           <View style={{ marginTop: space.xl, gap: space.md }}>
             {plansLoading ? (
               <ActivityIndicator color={theme.accent} size="large" />
@@ -172,9 +174,39 @@ export function SubscriptionPlansScreen() {
               plans.map((plan) => {
                 const pkg = matchPackage(plan, offerings);
                 const intro = pkg ? introOfferLabel(pkg) : null;
+                // Matching on planId (falling back to name — older sessions predating the
+                // planId field on MeSubscription) is what turns this into a switch-plan picker
+                // once subscribed, not just a buy-for-the-first-time list: the current plan is
+                // marked and un-tappable, every other plan is a real upgrade/downgrade/crossgrade
+                // via the same purchasePackage() call — both stores handle the proration
+                // themselves for a product already in the subscriber's own group, and for a
+                // non-store (web) subscriber this simply activates a new native subscription,
+                // which the backend's existing "expire other active subscriptions" webhook logic
+                // (Phase 4 — last payment wins) already supersedes the old one with.
+                const isCurrentPlan =
+                  isSubscribed &&
+                  (plan.id === authUser?.subscription?.planId || plan.name === authUser?.subscription?.planName);
+                const buttonLabel = isCurrentPlan
+                  ? 'Current plan'
+                  : pkg
+                    ? isSubscribed
+                      ? 'Switch to this plan'
+                      : 'Subscribe'
+                    : 'Not yet available';
                 return (
-                  <View key={plan.id} style={{ borderWidth: 1, borderColor: theme.rule, borderRadius: radius.card, padding: space.lg }}>
-                    <Text style={[type.sectionHeadline, { color: theme.ink }]}>{plan.name}</Text>
+                  <View
+                    key={plan.id}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: isCurrentPlan ? theme.accent : theme.rule,
+                      borderRadius: radius.card,
+                      padding: space.lg,
+                    }}
+                  >
+                    {isCurrentPlan && <Text style={[type.mono, { color: theme.accentDeep }]}>CURRENT PLAN</Text>}
+                    <Text style={[type.sectionHeadline, { color: theme.ink, marginTop: isCurrentPlan ? space.xs : 0 }]}>
+                      {plan.name}
+                    </Text>
                     <Text style={[type.label, { color: theme.accent, marginTop: 4 }]}>
                       {pkg ? pkg.product.priceString : `NGN ${Number(plan.priceNgn).toLocaleString()}`}
                       <Text style={[type.caption, { color: theme.inkMuted }]}> / {plan.durationDays} days</Text>
@@ -191,9 +223,9 @@ export function SubscriptionPlansScreen() {
                     )}
                     <View style={{ marginTop: space.md }}>
                       <Button
-                        label={pkg ? 'Subscribe' : 'Not yet available'}
-                        onPress={pkg ? () => subscribe(plan, pkg) : undefined}
-                        disabled={!pkg || purchasingPlanId !== null}
+                        label={buttonLabel}
+                        onPress={!isCurrentPlan && pkg ? () => subscribe(plan, pkg) : undefined}
+                        disabled={isCurrentPlan || !pkg || purchasingPlanId !== null}
                         loading={purchasingPlanId === plan.id}
                         fullWidth
                       />
@@ -215,7 +247,7 @@ export function SubscriptionPlansScreen() {
           </View>
         )}
 
-        {authUser && !isSubscribed && (
+        {authUser && (
           <Pressable
             onPress={() => navigation.navigate('PrivacyTerms')}
             style={{ marginTop: space.md }}

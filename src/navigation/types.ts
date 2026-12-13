@@ -7,7 +7,6 @@ export type RootStackParamList = {
   InterestPicker: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   ArticleReader: { articleId: string; scrollToComments?: boolean; giftToken?: string };
-  Paywall: undefined;
   Search: undefined;
   Notifications: undefined;
   NotificationPreferences: undefined;

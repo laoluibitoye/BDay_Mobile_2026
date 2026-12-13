@@ -14,7 +14,6 @@ import { AccountRecoveryScreen } from '../screens/onboarding/AccountRecoveryScre
 import { InterestPickerScreen } from '../screens/onboarding/InterestPickerScreen';
 
 import { ArticleReaderScreen } from '../screens/today/ArticleReaderScreen';
-import { PaywallScreen } from '../screens/today/PaywallScreen';
 
 import { SearchScreen } from '../screens/explore/SearchScreen';
 import { SectionFeedScreen } from '../screens/explore/SectionFeedScreen';
@@ -80,7 +79,6 @@ export function RootNavigator() {
       <Stack.Screen name="Language" component={LanguageScreen} />
 
       <Stack.Screen name="ArticleReader" component={ArticleReaderScreen} />
-      <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'transparentModal' }} />
 
       <Stack.Screen name="Search" component={SearchScreen} options={{ presentation: 'modal' }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />

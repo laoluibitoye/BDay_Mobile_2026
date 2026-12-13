@@ -33,18 +33,11 @@ const TABS: { name: keyof MainTabParamList; title: string }[] = [
 ];
 
 // Screens where a persistent bottom tab bar doesn't belong: the splash/auth funnel (nothing to
-// navigate to yet) and focused modal takeovers (Search, Paywall) that are meant to be a
-// self-contained overlay, not a browsing surface.
+// navigate to yet) and focused modal takeovers (Search) that are meant to be a self-contained
+// overlay, not a browsing surface.
 // Exported so GlobalAudioPlayer (stacked directly above this bar) hides on the same routes —
 // keeps the two persistent overlays' visibility rules from drifting independently.
-export const HIDDEN_ON_ROUTES = new Set([
-  'Splash',
-  'Auth',
-  'AccountRecovery',
-  'InterestPicker',
-  'Search',
-  'Paywall',
-]);
+export const HIDDEN_ON_ROUTES = new Set(['Splash', 'Auth', 'AccountRecovery', 'InterestPicker', 'Search']);
 
 // A single persistent floating tab bar rendered once at the root (RootNavigator), above the
 // entire stack — not the per-tab-navigator bar React Navigation renders by default (MainTabs
