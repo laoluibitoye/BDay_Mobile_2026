@@ -744,26 +744,35 @@ function ArticleReaderView({
                 </Pressable>
               </View>
             )}
-            <View style={[styles.commentInputRow, { borderColor: theme.rule, marginTop: replyingTo ? space.sm : space.lg }]}>
+            <Pressable
+              onPress={!authUser ? () => navigation.navigate('Auth', { mode: 'login' }) : undefined}
+              accessibilityRole={!authUser ? 'button' : undefined}
+              accessibilityLabel={!authUser ? 'Log in to comment' : undefined}
+              style={[styles.commentInputRow, { borderColor: theme.rule, marginTop: replyingTo ? space.sm : space.lg }]}
+            >
               <TextInput
                 value={commentDraft}
                 onChangeText={setCommentDraft}
                 placeholder={authUser ? 'Add a comment...' : 'Log in to comment'}
                 placeholderTextColor={theme.inkFaint}
                 editable={!!authUser && !postingComment}
+                // Signed out, this input is read-only — pointerEvents="none" lets the tap fall
+                // through to the wrapping Pressable above instead of being swallowed here, so the
+                // placeholder text is a real tap target to Auth, not just instructional copy.
+                pointerEvents={authUser ? 'auto' : 'none'}
                 style={[type.bodyUI, { flex: 1, color: theme.ink }]}
                 multiline
                 onSubmitEditing={submitComment}
               />
               <Pressable
-                onPress={submitComment}
-                disabled={!authUser || postingComment}
+                onPress={authUser ? submitComment : () => navigation.navigate('Auth', { mode: 'login' })}
+                disabled={postingComment}
                 accessibilityRole="button"
-                accessibilityLabel="Post comment"
+                accessibilityLabel={authUser ? 'Post comment' : 'Log in to comment'}
               >
                 <Feather name="send" size={20} color={authUser ? theme.accent : theme.inkFaint} />
               </Pressable>
-            </View>
+            </Pressable>
           </View>
 
           {/* "You Might Also Like" — sourced from shared primary category, shown regardless of

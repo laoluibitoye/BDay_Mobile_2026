@@ -52,6 +52,7 @@ function rowToArticle(row: BookmarkRow | ReadingHistoryRow, section: string): Ar
 // instead of an empty list that can never actually fill up.
 function SignInPrompt({ message, onSignIn }: { message: string; onSignIn: () => void }) {
   const { theme } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
       <Feather name="lock" size={28} color={theme.inkFaint} />
@@ -59,6 +60,15 @@ function SignInPrompt({ message, onSignIn }: { message: string; onSignIn: () => 
       <View style={{ marginTop: space.lg }}>
         <Button label="Sign in" onPress={onSignIn} />
       </View>
+      <Pressable
+        onPress={() => navigation.navigate('Auth', { mode: 'signup' })}
+        style={{ marginTop: space.md }}
+        accessibilityRole="button"
+      >
+        <Text style={[type.caption, { color: theme.inkFaint, textDecorationLine: 'underline' }]}>
+          Don't have an account? Create one
+        </Text>
+      </Pressable>
     </View>
   );
 }

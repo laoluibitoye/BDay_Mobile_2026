@@ -8,11 +8,9 @@ import { Screen } from '../../components/Screen';
 import { AppHeader } from '../../components/AppHeader';
 import { Button } from '../../components/Button';
 import { useAppState } from '../../state/AppState';
-import { confirmCancelSubscription } from '../../lib/confirmCancelSubscription';
-import { cancelSubscription } from '../../lib/api/auth';
 import { getPlans } from '../../lib/api/checkout';
 import type { Plan } from '../../lib/api/types';
-import { getOfferings, purchasePackage, restorePurchases, showManageSubscriptions } from '../../lib/revenueCat';
+import { getOfferings, purchasePackage, restorePurchases } from '../../lib/revenueCat';
 import { waitForActiveSubscription } from '../../lib/waitForSubscriptionSync';
 import { radius, space, type, useTheme } from '../../theme';
 
@@ -56,7 +54,6 @@ export function SubscriptionPlansScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { authUser, isSubscribed, refreshSession, setAuthUser } = useAppState();
-  const storeGateway = authUser?.subscription?.gateway === 'apple' || authUser?.subscription?.gateway === 'google';
 
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
@@ -82,32 +79,15 @@ export function SubscriptionPlansScreen() {
     // lands here and needs the same plan/offerings list to let them switch.
   }, [authUser?.id]);
 
-  // Neither store lets our backend cancel an Apple/Google subscription on the reader's behalf —
-  // for those two gateways this hands off to the store's own management sheet instead of calling
-  // the cancel endpoint, which would otherwise just flip a local DB flag while the store keeps
-  // billing the reader. See revenueCat.ts's showManageSubscriptions().
-  const manageOrCancel = () => {
-    if (storeGateway) {
-      void showManageSubscriptions();
-      return;
-    }
-    confirmCancelSubscription(async () => {
-      const subscriptionId = authUser?.subscription?.id;
-      if (!subscriptionId) return;
-      try {
-        await cancelSubscription(subscriptionId);
-      } finally {
-        await refreshSession();
-      }
-    });
-  };
-
   const subscribe = async (plan: Plan, pkg: PurchasesPackage) => {
     setPurchasingPlanId(plan.id);
     try {
       const result = await purchasePackage(pkg);
       if (result.activated) {
-        const activated = await waitForActiveSubscription(setAuthUser);
+        // Already subscribed to something else = a switch, not a first-time purchase — the old
+        // plan is still `active` until the webhook applies the change, so waitForActiveSubscription
+        // needs to be told which plan to actually wait for (see its own comment).
+        const activated = await waitForActiveSubscription(setAuthUser, isSubscribed ? { id: plan.id, name: plan.name } : undefined);
         if (!activated) {
           Alert.alert(
             'Purchase successful',
@@ -145,9 +125,7 @@ export function SubscriptionPlansScreen() {
     <Screen header={<AppHeader variant="compact" title="Subscription" showBack />}>
       <View style={{ padding: space.lg }}>
         <Text style={[type.bodyUI, { color: theme.inkMuted }]}>
-          {isSubscribed
-            ? `You're on ${authUser?.subscription?.planName}. Pick a different plan below, or manage/cancel at the bottom.`
-            : "You're on the free plan."}
+          {isSubscribed ? `You're on ${authUser?.subscription?.planName}. Pick a different plan below.` : "You're on the free plan."}
         </Text>
 
         {!authUser && (
@@ -259,7 +237,11 @@ export function SubscriptionPlansScreen() {
           </Pressable>
         )}
 
-        {authUser && (
+        {/* Only reached while subscribed via ManageSubscriptionScreen's "Change plan" row (every
+            other caller — Settings, SiaPanel, the article lock card, EEditions — only sends an
+            authed-but-unsubscribed reader here), which already offers both of these one tap
+            back — repeating them here would just duplicate that screen, not add a new path. */}
+        {authUser && !isSubscribed && (
           <View style={{ marginTop: space.xl }}>
             <Button
               label="Restore purchases"
@@ -267,17 +249,6 @@ export function SubscriptionPlansScreen() {
               onPress={restore}
               disabled={restoring}
               loading={restoring}
-              fullWidth
-            />
-          </View>
-        )}
-
-        {isSubscribed && (
-          <View style={{ marginTop: space.md }}>
-            <Button
-              label={storeGateway ? 'Manage subscription' : 'Cancel subscription'}
-              variant="secondary"
-              onPress={manageOrCancel}
               fullWidth
             />
           </View>

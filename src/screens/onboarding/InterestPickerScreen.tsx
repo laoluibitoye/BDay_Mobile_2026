@@ -39,6 +39,14 @@ export function InterestPickerScreen({ navigation }: Props) {
           onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })}
           fullWidth
         />
+        <View style={{ marginTop: space.sm }}>
+          <Button
+            label="Skip for now"
+            variant="secondary"
+            onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })}
+            fullWidth
+          />
+        </View>
       </View>
     </View>
   );

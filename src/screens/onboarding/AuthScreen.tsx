@@ -31,6 +31,12 @@ export function AuthScreen({ navigation, route }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // Optional — RegisterRequest already carries it (register.dto.ts), but nothing in the app was
+  // actually collecting one: ReferralsScreen hands out a plain web link with a `?ref=` query
+  // param that the app's deep-link handler doesn't capture (it only resolves article permalinks),
+  // so a code shared from inside the app had no way back into an in-app signup. A manual field
+  // closes that regardless of how the code reached the reader (typed, texted, shared link).
+  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,7 +56,12 @@ export function AuthScreen({ navigation, route }: Props) {
       // app is exempted server-side (see api/auth.ts's register()) since Cloudflare Turnstile
       // can't complete inside this app's embedded WebView.
       if (isSignup) {
-        await register({ email, password, firstName: firstName.trim() });
+        await register({
+          email,
+          password,
+          firstName: firstName.trim(),
+          ...(referralCode.trim() ? { referralCode: referralCode.trim() } : {}),
+        });
       } else {
         await login({ email, password });
       }
@@ -133,6 +144,17 @@ export function AuthScreen({ navigation, route }: Props) {
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="newPassword"
+            style={[styles.input, { borderColor: theme.rule, color: theme.ink }]}
+          />
+        )}
+        {isSignup && (
+          <TextInput
+            value={referralCode}
+            onChangeText={setReferralCode}
+            placeholder="Referral code (optional)"
+            placeholderTextColor={theme.inkFaint}
+            autoCapitalize="characters"
+            autoCorrect={false}
             style={[styles.input, { borderColor: theme.rule, color: theme.ink }]}
           />
         )}
