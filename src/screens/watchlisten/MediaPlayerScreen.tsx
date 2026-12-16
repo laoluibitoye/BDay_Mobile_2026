@@ -13,6 +13,20 @@ import { space, type, useTheme } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MediaPlayer'>;
 
+// Spotify's embed widget renders its own "Log in" / "Get Premium" links that otherwise navigate
+// this WebView straight to open.spotify.com's real login and Premium checkout — an in-app path to
+// a non-Google/Apple payment method that got the Android build rejected under Play's Payments
+// policy. Keeping navigation pinned to the embed path itself closes that off while still letting
+// the player load and play.
+function isAllowedSpotifyEmbedUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'open.spotify.com' && parsed.pathname.startsWith('/embed/');
+  } catch {
+    return false;
+  }
+}
+
 // Plays a podcast episode or video inline via WebView — react-native-webview is already a
 // dependency (from the earlier captcha work), so this avoids pulling in expo-av/expo-video and
 // another native rebuild just to play a Spotify embed or a YouTube clip, both of which are
@@ -65,7 +79,13 @@ export function MediaPlayerScreen({ route }: Props) {
         </View>
         <View style={{ height: 232, marginHorizontal: space.lg, borderRadius: 12, overflow: 'hidden' }}>
           {podcast.embedUrl ? (
-            <WebView source={{ uri: podcast.embedUrl }} allowsInlineMediaPlayback />
+            <WebView
+              source={{ uri: podcast.embedUrl }}
+              allowsInlineMediaPlayback
+              onShouldStartLoadWithRequest={(req) => isAllowedSpotifyEmbedUrl(req.url)}
+              setSupportMultipleWindows={false}
+              javaScriptCanOpenWindowsAutomatically={false}
+            />
           ) : podcast.audioUrl ? (
             <WebView
               source={{
