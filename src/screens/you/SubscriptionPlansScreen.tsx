@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
@@ -10,7 +10,15 @@ import { Button } from '../../components/Button';
 import { useAppState } from '../../state/AppState';
 import { getPlans } from '../../lib/api/checkout';
 import type { Plan } from '../../lib/api/types';
-import { getOfferings, purchasePackage, restorePurchases } from '../../lib/revenueCat';
+import {
+  getOfferings,
+  googlePlayRedeemUrl,
+  onCustomerInfoUpdate,
+  presentOfferCodeSheet,
+  purchasePackage,
+  restoreAndCheck,
+  restorePurchases,
+} from '../../lib/revenueCat';
 import { waitForActiveSubscription } from '../../lib/waitForSubscriptionSync';
 import { radius, space, type, useTheme } from '../../theme';
 
@@ -60,6 +68,11 @@ export function SubscriptionPlansScreen() {
   const [plansLoading, setPlansLoading] = useState(true);
   const [purchasingPlanId, setPurchasingPlanId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [checkingCode, setCheckingCode] = useState(false);
+  // Whatever is waiting for a redeemed code to arrive (a RevenueCat listener on iOS, an app-
+  // returns-to-foreground listener on Android): stopped when the screen closes.
+  const stopWaitingForCode = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWaitingForCode.current?.(), []);
 
   useEffect(() => {
     if (!authUser) return;
@@ -100,6 +113,70 @@ export function SubscriptionPlansScreen() {
       }
     } finally {
       setPurchasingPlanId(null);
+    }
+  };
+
+  // A redeemed code shows up as a purchase a moment later; once it has reached our backend, the
+  // reader is subscribed like after any purchase.
+  const confirmRedeemedCode = async () => {
+    setCheckingCode(true);
+    try {
+      const activated = await waitForActiveSubscription(setAuthUser);
+      if (activated) {
+        Alert.alert('Code redeemed', 'Your subscription is active. Enjoy BusinessDay.');
+      } else {
+        await refreshSession();
+      }
+    } finally {
+      setCheckingCode(false);
+    }
+  };
+
+  const redeemCode = async () => {
+    stopWaitingForCode.current?.();
+    if (Platform.OS === 'ios') {
+      // Listen first: the sheet resolves as soon as it is shown, and the redemption is reported
+      // through RevenueCat afterwards. Only an update that shows a live subscription is a
+      // redeemed code; RevenueCat also reports unrelated refreshes.
+      let stop: () => void = () => undefined;
+      stop = onCustomerInfoUpdate((hasActiveSubscription) => {
+        if (!hasActiveSubscription) return;
+        stop();
+        stopWaitingForCode.current = null;
+        void confirmRedeemedCode();
+      });
+      stopWaitingForCode.current = () => stop();
+      const shown = await presentOfferCodeSheet();
+      if (!shown) {
+        stop();
+        stopWaitingForCode.current = null;
+        Alert.alert("Couldn't open code redemption", 'Please try again, or contact support if this keeps happening.');
+      }
+      return;
+    }
+    // Android: Google Play promo codes are redeemed in the Play Store. When the reader comes back
+    // to the app, restore picks up the new purchase (RevenueCat then tells our backend).
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      sub.remove();
+      stopWaitingForCode.current = null;
+      void (async () => {
+        setCheckingCode(true);
+        try {
+          // Nothing live in the store: they came back without redeeming, nothing to wait for.
+          if (await restoreAndCheck()) await confirmRedeemedCode();
+        } finally {
+          setCheckingCode(false);
+        }
+      })();
+    });
+    stopWaitingForCode.current = () => sub.remove();
+    try {
+      await Linking.openURL(googlePlayRedeemUrl());
+    } catch {
+      sub.remove();
+      stopWaitingForCode.current = null;
+      Alert.alert("Couldn't open Google Play", 'Open the Play Store app, tap your profile, then Payments & subscriptions › Redeem code.');
     }
   };
 
@@ -221,6 +298,23 @@ export function SubscriptionPlansScreen() {
                 Payment is charged to your {Platform.OS === 'ios' ? 'Apple ID' : 'Google Play'} account.
                 Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period.
               </Text>
+            )}
+            {plans && plans.length > 0 && (
+              <Pressable
+                onPress={() => void redeemCode()}
+                disabled={checkingCode}
+                style={{ marginTop: space.xs, alignItems: 'center' }}
+                accessibilityRole="button"
+                accessibilityHint={Platform.OS === 'ios' ? "Opens Apple's offer code sheet" : "Opens Google Play's redeem page"}
+              >
+                {checkingCode ? (
+                  <ActivityIndicator color={theme.accent} />
+                ) : (
+                  <Text style={[type.bodyUI, { color: theme.accent, textDecorationLine: 'underline' }]}>
+                    {Platform.OS === 'ios' ? 'Redeem an App Store offer code' : 'Redeem a Google Play promo code'}
+                  </Text>
+                )}
+              </Pressable>
             )}
           </View>
         )}
