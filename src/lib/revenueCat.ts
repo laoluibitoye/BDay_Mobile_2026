@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
+import type { CustomerInfo, PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
 
 // Same class of problem usePushNotifications.ts's loadNotifications() already documents for
 // expo-notifications: a plain `import Purchases from 'react-native-purchases'` at the top of this
@@ -134,3 +134,73 @@ export async function showManageSubscriptions(): Promise<boolean> {
     return false;
   }
 }
+
+// Promo codes in the app are the stores' own codes, not the website's coupon codes: Apple and
+// Google set the price of an in-app subscription, and their rules don't allow an app's own codes
+// to discount or unlock it. Staff create them in App Store Connect (offer codes) and Google Play
+// Console (promo codes), each tied to a store product that the admin console maps to a plan, so a
+// redeemed code reaches our backend through the same RevenueCat webhook as any purchase.
+
+// iOS only: Apple's own "redeem an offer code" sheet. Resolves once the sheet is up, not when a
+// code is redeemed; a redemption arrives later as a purchase, which RevenueCat reports through
+// onCustomerInfoUpdate below. False when the sheet couldn't be shown (not iOS, IAP not configured
+// on this install, StoreKit refused).
+export async function presentOfferCodeSheet(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  const Purchases = loadPurchases();
+  if (!Purchases) return false;
+  try {
+    await Purchases.presentCodeRedemptionSheet();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Whether the store says this reader has a live subscription right now.
+function hasActiveStoreSubscription(info: CustomerInfo | null | undefined): boolean {
+  if (!info) return false;
+  return info.activeSubscriptions.length > 0 || Object.keys(info.entitlements.active).length > 0;
+}
+
+// Calls `listener` whenever RevenueCat's view of this reader changes (a redeemed offer code, a
+// renewal), saying whether the store now shows a live subscription. Returns the function that
+// stops listening; a no-op when IAP isn't available.
+export function onCustomerInfoUpdate(listener: (hasActiveSubscription: boolean) => void): () => void {
+  const Purchases = loadPurchases();
+  if (!Purchases) return () => undefined;
+  const wrapped = (info: CustomerInfo) => listener(hasActiveStoreSubscription(info));
+  try {
+    Purchases.addCustomerInfoUpdateListener(wrapped);
+  } catch {
+    return () => undefined;
+  }
+  return () => {
+    try {
+      Purchases.removeCustomerInfoUpdateListener(wrapped);
+    } catch {
+      // already gone
+    }
+  };
+}
+
+// Android: Google Play promo codes are redeemed in the Play Store, not in the app. This is
+// Google's own redeem page (optionally with the code already filled in).
+export function googlePlayRedeemUrl(code?: string): string {
+  const trimmed = code?.trim();
+  return trimmed ? `https://play.google.com/redeem?code=${encodeURIComponent(trimmed)}` : 'https://play.google.com/redeem';
+}
+
+// restorePurchases(), but also saying whether the store shows a live subscription afterwards
+// (null when the restore itself failed). Used after a Google Play promo code: a reader who came
+// back without redeeming anything shouldn't wait for a subscription that isn't coming.
+export async function restoreAndCheck(): Promise<boolean | null> {
+  const Purchases = loadPurchases();
+  if (!Purchases) return null;
+  try {
+    return hasActiveStoreSubscription(await Purchases.restorePurchases());
+  } catch {
+    return null;
+  }
+}
+
